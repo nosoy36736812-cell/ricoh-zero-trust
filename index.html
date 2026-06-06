@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ricoh Zero-Trust AI — PII Shield</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #080c0f;
+    --panel:     #0d1117;
+    --border:    #1a2530;
+    --border-hi: #1f3a52;
+    --green:     #00ff88;
+    --green-dim: #00cc6a;
+    --green-glow:#00ff8840;
+    --red:       #ff4757;
+    --red-dim:   #c0392b;
+    --amber:     #ffa502;
+    --blue:      #1e90ff;
+    --text:      #c9d1d9;
+    --text-dim:  #586069;
+    --text-hi:   #e6edf3;
+    --ricoh-red: #e02020;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, #0d0d0d, #0d1117);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo-ricoh {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: var(--ricoh-red);
+  }
+
+  .logo-divider {
+    width: 1px; height: 24px;
+    background: var(--border-hi);
+  }
+
+  .logo-product {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--green);
+    letter-spacing: 1px;
+  }
+
+  .status-bar {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+
+  .status-pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    border: 1px solid;
+  }
+
+  .pill-secure  { color: var(--green); border-color: var(--green); background: #00ff8810; }
+  .pill-latam   { color: var(--amber); border-color: var(--amber); background: #ffa50210; }
+  .pill-version { color: var(--text-dim); border-color: var(--border); }
+
+  /* ── Metrics Bar ── */
+  .metrics-bar {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    background: #0a0e12;
+  }
+
+  .metric {
+    flex: 1;
+    padding: 10px 20px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .metric:last-child { border-right: none; }
+
+  .metric-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .metric-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--green);
+    transition: all 0.3s;
+  }
+
+  .metric-value.red   { color: var(--red); }
+  .metric-value.amber { color: var(--amber); }
+  .metric-value.blue  { color: var(--blue); }
+
+  /* ── Main Layout ── */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: calc(100vh - 115px);
+  }
+
+  /* ── Panel Base ── */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .panel:last-child { border-right: none; }
+
+  .panel-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0b0f14;
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+  .dot-red    { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+  .dot-green  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot-amber  { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .dot-blue   { background: var(--blue);  box-shadow: 0 0 6px var(--blue); }
+
+  .panel-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+
+  .badge-danger  { color: var(--red);   border: 1px solid var(--red-dim);  background: #ff475710; }
+  .badge-safe    { color: var(--green); border: 1px solid var(--green-dim); background: #00ff8810; }
+  .badge-process { color: var(--amber); border: 1px solid var(--amber);     background: #ffa50210; }
+
+  /* ── Text Areas ── */
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+  textarea.doc-input {
+    width: 100%;
+    flex: 1;
+    min-height: 300px;
+    background: #060a0d;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    padding: 16px;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  textarea.doc-input:focus {
+    border-color: var(--border-hi);
+  }
+
+  .output-box {
+    flex: 1;
+    min-height: 300px;
+    background: #020508;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    padding: 16px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--green);
+  }
+
+  .output-box .token {
+    background: #00ff8820;
+    border: 1px solid #00ff8840;
+    color: var(--green);
+    border-radius: 3px;
+    padding: 0 4px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+  }
+
+  .output-box .restored {
+    background: #1e90ff15;
+    border: 1px solid #1e90ff40;
+    color: #5dade2;
+    border-radius: 3px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  /* ── Vault Panel ── */
+  .vault-section {
+    border-top: 1px solid var(--border);
+    background: #07090c;
+    flex-shrink: 0;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .vault-header {
+    padding: 8px 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--amber);
+    letter-spacing: 2px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #0a0c0f;
+  }
+
+  .vault-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+  }
+
+  .vault-table th {
+    padding: 6px 20px;
+    text-align: left;
+    color: var(--text-dim);
+    font-size: 9px;
+    letter-spacing: 1px;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .vault-table td {
+    padding: 6px 20px;
+    border-bottom: 1px solid #111820;
+    vertical-align: middle;
+  }
+
+  .vault-table td:nth-child(1) { color: var(--green); }
+  .vault-table td:nth-child(2) { color: var(--red); }
+  .vault-table td:nth-child(3) { color: var(--amber); font-size: 9px; }
+  .vault-table td:nth-child(4) { color: var(--text-dim); font-size: 9px; }
+
+  /* ── Buttons ── */
+  .controls {
+    display: flex;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    background: #0b0f14;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 22px;
+    border: 1px solid;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+  }
+
+  .btn-primary {
+    color: var(--green);
+    border-color: var(--green-dim);
+    background: #00ff8808;
+  }
+  .btn-primary:hover {
+    background: var(--green);
+    color: #000;
+    box-shadow: 0 0 20px var(--green-glow);
+  }
+
+  .btn-secondary {
+    color: var(--blue);
+    border-color: #1e5080;
+    background: #1e90ff08;
+  }
+  .btn-secondary:hover {
+    background: var(--blue);
+    color: #000;
+    box-shadow: 0 0 20px #1e90ff40;
+  }
+
+  .btn-danger {
+    color: var(--red);
+    border-color: var(--red-dim);
+    background: #ff475708;
+  }
+  .btn-danger:hover {
+    background: var(--red);
+    color: #fff;
+    box-shadow: 0 0 20px #ff475740;
+  }
+
+  .btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* ── Progress / Status ── */
+  .progress-bar {
+    height: 2px;
+    background: var(--border);
+    width: 100%;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--blue));
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  .log-box {
+    background: #02040608;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    min-height: 60px;
+    max-height: 80px;
+    overflow-y: auto;
+    line-height: 1.7;
+  }
+
+  .log-line { display: block; }
+  .log-ts   { color: var(--text-dim); }
+  .log-ok   { color: var(--green); }
+  .log-warn { color: var(--amber); }
+  .log-err  { color: var(--red); }
+
+  /* ── AI Response ── */
+  .ai-response-box {
+    background: #020407;
+    border: 1px solid #1a2d1a;
+    border-radius: 4px;
+    padding: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    line-height: 1.8;
+    color: #7ec8a0;
+    display: none;
+  }
+
+  .ai-response-box.visible { display: block; }
+
+  .ai-tag {
+    color: var(--green);
+    font-weight: 500;
+  }
+
+  /* ── Pipeline visualization ── */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 20px;
+    background: #07090c;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .pipe-step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    transition: color 0.3s;
+    white-space: nowrap;
+  }
+
+  .pipe-step.active  { color: var(--green); }
+  .pipe-step.done    { color: var(--green-dim); }
+  .pipe-step.pending { color: var(--text-dim); }
+
+  .pipe-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--border-hi);
+    transition: background 0.3s, box-shadow 0.3s;
+    flex-shrink: 0;
+  }
+  .pipe-step.active .pipe-dot  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .pipe-step.done .pipe-dot    { background: var(--green-dim); }
+
+  .pipe-arrow { color: var(--border-hi); font-size: 10px; }
+
+  /* ── Highlight classes for scanner panel ── */
+  .pii-span {
+    background: #ff475720;
+    border-bottom: 2px solid var(--red);
+    color: var(--red);
+    border-radius: 2px;
+    padding: 0 2px;
+    cursor: default;
+    transition: background 0.2s;
+  }
+
+  .pii-span:hover {
+    background: #ff475740;
+  }
+
+  .scanner-preview {
+    flex: 1;
+    min-height: 300px;
+    background: #060a0d;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    padding: 16px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--text);
+    display: none;
+  }
+
+  .scanner-preview.visible { display: block; }
+
+  /* Typing cursor */
+  @keyframes blink { 50% { opacity: 0; } }
+  .cursor { animation: blink 1s infinite; color: var(--green); }
+
+  /* Pulse animation for active step */
+  @keyframes pulse-green {
+    0%, 100% { box-shadow: 0 0 6px var(--green); }
+    50%       { box-shadow: 0 0 14px var(--green), 0 0 28px var(--green-glow); }
+  }
+
+  .pipe-step.active .pipe-dot { animation: pulse-green 1.2s infinite; }
+
+  /* Fade in */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .fade-in { animation: fadeIn 0.4s ease forwards; }
+
+  /* ── Responsive label ── */
+  @media (max-width: 1100px) {
+    .workspace { grid-template-columns: 1fr; height: auto; }
+    .panel { min-height: 600px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo-group">
+    <div class="logo-ricoh">RICOH</div>
+    <div class="logo-divider"></div>
+    <div class="logo-product">ZERO-TRUST AI · PII SHIELD v2.4</div>
+  </div>
+  <div class="status-bar">
+    <span class="status-pill pill-secure">🔒 LOCAL PROCESSING</span>
+    <span class="status-pill pill-latam">LATAM COMPLIANCE</span>
+    <span class="status-pill pill-version">Ley 81 · LGPD · SOC-2</span>
+  </div>
+</header>
+
+<!-- ── METRICS ── -->
+<div class="metrics-bar">
+  <div class="metric">
+    <span class="metric-label">PII Detectadas</span>
+    <span class="metric-value red" id="m-pii">0</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Tokens Activos</span>
+    <span class="metric-value amber" id="m-tokens">0</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Latencia Engine</span>
+    <span class="metric-value green" id="m-latency">— ms</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Datos en Nube</span>
+    <span class="metric-value green" id="m-cloud">0 bytes</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Ciclo Completado</span>
+    <span class="metric-value blue" id="m-cycles">0</span>
+  </div>
+</div>
+
+<!-- ── WORKSPACE ── -->
+<div class="workspace">
+
+  <!-- LEFT: Scanner / Input Panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <div class="dot dot-red"></div>
+        ENTRADA ESCÁNER RICOH
+      </div>
+      <span class="panel-badge badge-danger" id="badge-left">⚠ DATOS EXPUESTOS</span>
+    </div>
+
+    <!-- Pipeline -->
+    <div class="pipeline">
+      <div class="pipe-step pending" id="step-1"><div class="pipe-dot"></div>INTERCEPCIÓN</div>
+      <span class="pipe-arrow">›</span>
+      <div class="pipe-step pending" id="step-2"><div class="pipe-dot"></div>BÓVEDA</div>
+      <span class="pipe-arrow">›</span>
+      <div class="pipe-step pending" id="step-3"><div class="pipe-dot"></div>BLIND LLM</div>
+      <span class="pipe-arrow">›</span>
+      <div class="pipe-step pending" id="step-4"><div class="pipe-dot"></div>REHIDRATACIÓN</div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+    <div class="panel-body">
+      <!-- Input textarea -->
+      <textarea class="doc-input" id="doc-input" placeholder="Pegue aquí el documento escaneado..."></textarea>
+
+      <!-- Highlighted preview (after scan) -->
+      <div class="scanner-preview" id="scanner-preview"></div>
+
+      <!-- Log -->
+      <div class="log-box" id="log-box">
+        <span class="log-line"><span class="log-ts">[00:00:00]</span> <span class="log-ok">Sistema Zero-Trust AI iniciado.</span></span><br>
+        <span class="log-line"><span class="log-ts">[00:00:00]</span> Motor Regex LATAM cargado: Cédula PA, Email, Teléfono, Nombre.</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="btn-process" onclick="processDocument()">
+        ⚡ PROCESAR
+      </button>
+      <button class="btn btn-danger" id="btn-demo" onclick="loadDemo()">
+        📄 CARGAR DEMO
+      </button>
+      <button class="btn btn-secondary" id="btn-reset" onclick="resetAll()">
+        ↺ RESET
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Secure Payload / AI Panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <div class="dot dot-green"></div>
+        PAYLOAD SEGURO → NUBE RICOH AI
+      </div>
+      <span class="panel-badge badge-safe" id="badge-right">✓ ZERO PII</span>
+    </div>
+
+    <!-- Pipeline echo -->
+    <div class="pipeline" style="background: #02050a; border-bottom-color: #0f1a0f;">
+      <div class="pipe-step" style="color: var(--text-dim); font-size:9px; letter-spacing:1px;">
+        natif.ai · Ricoh AI App Builder · Smart Flow
+      </div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="progress2" style="background: linear-gradient(90deg, var(--blue), var(--green));"></div></div>
+
+    <div class="panel-body">
+
+      <!-- Sanitized output -->
+      <div class="output-box" id="output-box"><span class="cursor">█</span></div>
+
+      <!-- Vault -->
+      <div class="vault-section" id="vault-section">
+        <div class="vault-header">
+          <span>🔐</span>
+          <span>BÓVEDA LOCAL CRIPTOGRÁFICA — JAMÁS ABANDONA EL EDGE</span>
+          <span style="margin-left:auto; color:var(--text-dim);" id="vault-count">0 registros</span>
+        </div>
+        <table class="vault-table">
+          <thead>
+            <tr>
+              <th>TOKEN</th>
+              <th>DATO REAL (Local only)</th>
+              <th>TIPO PII</th>
+              <th>TIMESTAMP</th>
+            </tr>
+          </thead>
+          <tbody id="vault-body"></tbody>
+        </table>
+      </div>
+
+      <!-- AI Response -->
+      <div class="ai-response-box" id="ai-response">
+        <span class="ai-tag">// RICOH AI APP BUILDER — RESPUESTA REHIDRATADA</span><br>
+        <span id="ai-text"></span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-secondary" id="btn-analyze" onclick="simulateAI()" disabled>
+        🧠 ANALIZAR + DEVOLVER
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ──────────────────────────────────────────
+// STATE
+// ──────────────────────────────────────────
+let vault = {};
+let tokenCounter = 0;
+let sanitizedText = '';
+let originalText = '';
+let cycleCount = 0;
+
+// ──────────────────────────────────────────
+// REGEX ENGINE — LATAM PII
+// ──────────────────────────────────────────
+const PII_PATTERNS = [
+  {
+    label: 'CÉDULA_PA',
+    regex: /\b\d{1,2}-\d{3,4}-\d{3,5}\b/g,
+    prefix: 'CEDULA',
+  },
+  {
+    label: 'EMAIL',
+    regex: /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,6}/g,
+    prefix: 'EMAIL',
+  },
+  {
+    label: 'TELÉFONO',
+    regex: /\b(\+507[\s\-]?)?\d{4}[\s\-]\d{4}\b|\b\d{3}[\s\-]\d{3}[\s\-]\d{4}\b/g,
+    prefix: 'TEL',
+  },
+  {
+    label: 'RUC_PA',
+    regex: /\bRUC[:\s]+\d{1,3}-\d{2,3}-\d{5,8}-\d{1,2}\b/gi,
+    prefix: 'RUC',
+  },
+  {
+    label: 'MONTO',
+    regex: /B\/\.\s?[\d,]+\.?\d{0,2}|\$\s?[\d,]+\.?\d{0,2}/g,
+    prefix: 'MONTO',
+  },
+  {
+    label: 'NOMBRE',
+    regex: /(?:(?:señor|señora|sr\.|sra\.|cliente|titular|propietario|solicitante)[:\s]+)([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})/gi,
+    prefix: 'NOMBRE',
+    groupIndex: 1,
+  },
+];
+
+// ──────────────────────────────────────────
+// DEMO DOCUMENT
+// ──────────────────────────────────────────
+const DEMO_DOC = `BANCO NACIONAL DE PANAMÁ
+Sucursal: Paitilla | Documento: Solicitud de Crédito Hipotecario
+Fecha: 06/06/2026 | Referencia: BNP-2026-039182
+═══════════════════════════════════════════════════
+
+DATOS DEL SOLICITANTE
+─────────────────────
+Titular: Señor Carlos Eduardo Mendoza Ríos
+Cédula: 8-723-4651
+Correo electrónico: carlos.mendoza@gmail.com
+Teléfono celular: 6748-2291
+RUC: 155-692-184930-1
+
+DETALLE DEL CRÉDITO
+───────────────────
+Monto solicitado: B/. 125,000.00
+Plazo: 20 años
+Tasa aplicable: 7.25% anual
+Cuota mensual estimada: B/. 975.00
+
+FIADOR SOLIDARIO
+────────────────
+Señora María Elena Solís Vargas
+Cédula: 4-181-3320
+Correo: msolisv@hotmail.com
+Teléfono: 6612-8834
+
+OBSERVACIONES
+─────────────
+El cliente ha presentado documentación completa. El oficial de crédito 
+señor Roberto Arango Pinto (8-450-2100) revisó el expediente.
+Contacto adicional: r.arango@bancnacional.com.pa
+
+Estado: PENDIENTE DE APROBACIÓN COMITÉ
+═══════════════════════════════════════════════════`;
+
+// ──────────────────────────────────────────
+// HELPERS
+// ──────────────────────────────────────────
+function now() {
+  return new Date().toLocaleTimeString('es-PA', { hour12: false });
+}
+
+function log(msg, type='') {
+  const box = document.getElementById('log-box');
+  const span = document.createElement('span');
+  span.innerHTML = `<span class="log-ts">[${now()}]</span> <span class="${type ? 'log-'+type : ''}">${msg}</span>`;
+  span.className = 'log-line';
+  box.appendChild(document.createTextNode('\n'));
+  box.appendChild(span);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setProgress(pct, id='progress') {
+  document.getElementById(id).style.width = pct + '%';
+}
+
+function setPipeStep(step, state) {
+  // step 1..4
+  const el = document.getElementById('step-'+step);
+  el.className = 'pipe-step ' + state;
+}
+
+function resetPipeline() {
+  for(let i=1;i<=4;i++) setPipeStep(i,'pending');
+  setProgress(0);
+  setProgress(0,'progress2');
+}
+
+// ──────────────────────────────────────────
+// LOAD DEMO
+// ──────────────────────────────────────────
+function loadDemo() {
+  const input = document.getElementById('doc-input');
+  input.value = DEMO_DOC;
+  input.style.display = 'block';
+  document.getElementById('scanner-preview').classList.remove('visible');
+  resetAll(true);
+  log('Documento bancario demo cargado.','ok');
+  log('Presione ⚡ PROCESAR para iniciar intercepción.','warn');
+}
+
+// ──────────────────────────────────────────
+// RESET
+// ──────────────────────────────────────────
+function resetAll(keepDoc=false) {
+  vault = {};
+  tokenCounter = 0;
+  sanitizedText = '';
+
+  if(!keepDoc) {
+    document.getElementById('doc-input').value = '';
+    originalText = '';
+  }
+
+  document.getElementById('output-box').innerHTML = '<span class="cursor">█</span>';
+  document.getElementById('vault-body').innerHTML = '';
+  document.getElementById('vault-count').textContent = '0 registros';
+  document.getElementById('ai-response').classList.remove('visible');
+  document.getElementById('ai-text').innerHTML = '';
+  document.getElementById('scanner-preview').classList.remove('visible');
+  document.getElementById('doc-input').style.display = 'block';
+
+  // metrics
+  setMetric('m-pii', '0', 'red');
+  setMetric('m-tokens', '0', 'amber');
+  setMetric('m-latency', '— ms', 'green');
+  setMetric('m-cloud', '0 bytes', 'green');
+
+  resetPipeline();
+  document.getElementById('btn-analyze').disabled = true;
+  document.getElementById('badge-left').textContent = '⚠ DATOS EXPUESTOS';
+  document.getElementById('badge-left').className = 'panel-badge badge-danger';
+}
+
+function setMetric(id, val, color='green') {
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.className = 'metric-value ' + color;
+}
+
+// ──────────────────────────────────────────
+// PROCESS DOCUMENT
+// ──────────────────────────────────────────
+function processDocument() {
+  originalText = document.getElementById('doc-input').value.trim();
+  if(!originalText) { log('⚠ No hay documento para procesar.','warn'); return; }
+
+  resetAll(true);
+  document.getElementById('btn-process').disabled = true;
+
+  const t0 = performance.now();
+
+  // STEP 1: Intercepción
+  setPipeStep(1,'active');
+  setProgress(15);
+  log('Intercepción Zero-Trust activada. Secuestrando paquete...','ok');
+
+  setTimeout(() => {
+    // STEP 2: Vault + Tokenización
+    setPipeStep(1,'done');
+    setPipeStep(2,'active');
+    setProgress(40);
+    log('Motor Regex LATAM ejecutándose...','ok');
+
+    const result = tokenize(originalText);
+    sanitizedText = result.text;
+    const piiCount = Object.keys(vault).length;
+
+    const t1 = performance.now();
+    const latency = Math.round(t1 - t0);
+
+    // Update metrics
+    setMetric('m-pii', piiCount, 'red');
+    setMetric('m-tokens', piiCount, 'amber');
+    setMetric('m-latency', latency + ' ms', 'green');
+
+    // Calculate how many bytes are safe (sanitized vs original)
+    const originalPIIBytes = Object.values(vault).reduce((s,v) => s+v.original.length, 0);
+    setMetric('m-cloud', originalPIIBytes + ' bytes BLOQUEADOS', 'green');
+
+    // Populate vault table
+    populateVault();
+
+    log(`${piiCount} entidades PII detectadas y tokenizadas en ${latency}ms.`, 'ok');
+    log('Bóveda Local cifrada. Tokens generados.', 'ok');
+
+    // Show highlighted input
+    const preview = document.getElementById('scanner-preview');
+    preview.innerHTML = highlightPII(originalText);
+    preview.classList.add('visible');
+    document.getElementById('doc-input').style.display = 'none';
+
+    // Update badge
+    document.getElementById('badge-left').textContent = `🔒 ${piiCount} PII INTERCEPTADAS`;
+    document.getElementById('badge-left').className = 'panel-badge badge-safe';
+
+    setTimeout(() => {
+      // STEP 3: Blind LLM
+      setPipeStep(2,'done');
+      setPipeStep(3,'active');
+      setProgress(65);
+      setProgress(40,'progress2');
+      log('Enviando payload HIGIENIZADO a natif.ai...','ok');
+
+      // Render sanitized output
+      renderSanitized(sanitizedText);
+
+      setTimeout(() => {
+        setPipeStep(3,'done');
+        setProgress(85);
+        setProgress(80,'progress2');
+        log('Ricoh AI App Builder procesando (CIEGO a datos personales)...','ok');
+
+        setTimeout(() => {
+          setPipeStep(4,'done');
+          setProgress(100);
+          setProgress(100,'progress2');
+          log('Pipeline Zero-Trust completado con éxito.','ok');
+          document.getElementById('btn-analyze').disabled = false;
+          document.getElementById('btn-process').disabled = false;
+          cycleCount++;
+          setMetric('m-cycles', cycleCount, 'blue');
+        }, 400);
+      }, 600);
+    }, 500);
+  }, 700);
+}
+
+// ──────────────────────────────────────────
+// TOKENIZER
+// ──────────────────────────────────────────
+function tokenize(text) {
+  let result = text;
+
+  PII_PATTERNS.forEach(({label, regex, prefix, groupIndex}) => {
+    regex.lastIndex = 0;
+    result = result.replace(regex, (match, ...args) => {
+      const actual = groupIndex !== undefined ? args[groupIndex-1] : match;
+      if(!actual) return match;
+
+      // Check if already tokenized
+      const existing = Object.entries(vault).find(([,v]) => v.original === actual);
+      if(existing) return groupIndex !== undefined ? match.replace(actual, existing[0]) : existing[0];
+
+      tokenCounter++;
+      const token = `[${prefix}_${String(tokenCounter).padStart(3,'0')}]`;
+      vault[token] = {
+        original: actual,
+        type: label,
+        ts: now(),
+      };
+      return groupIndex !== undefined ? match.replace(actual, token) : token;
+    });
+  });
+
+  return { text: result };
+}
+
+// ──────────────────────────────────────────
+// HIGHLIGHT PII in original text
+// ──────────────────────────────────────────
+function highlightPII(text) {
+  let result = escapeHtml(text);
+  PII_PATTERNS.forEach(({regex, groupIndex}) => {
+    regex.lastIndex = 0;
+    result = result.replace(regex, (match, ...args) => {
+      const actual = groupIndex !== undefined ? args[groupIndex-1] : match;
+      if(!actual) return match;
+      const highlighted = `<span class="pii-span" title="PII Detectada">${escapeHtml(actual)}</span>`;
+      return groupIndex !== undefined ? match.replace(escapeHtml(actual), highlighted) : highlighted;
+    });
+  });
+  return result;
+}
+
+function escapeHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ──────────────────────────────────────────
+// RENDER SANITIZED TEXT with tokens
+// ──────────────────────────────────────────
+function renderSanitized(text) {
+  const box = document.getElementById('output-box');
+  let html = escapeHtml(text);
+  Object.keys(vault).forEach(token => {
+    html = html.split(escapeHtml(token)).join(`<span class="token">${escapeHtml(token)}</span>`);
+  });
+  box.innerHTML = html;
+}
+
+// ──────────────────────────────────────────
+// VAULT TABLE
+// ──────────────────────────────────────────
+function populateVault() {
+  const tbody = document.getElementById('vault-body');
+  tbody.innerHTML = '';
+  Object.entries(vault).forEach(([token, {original, type, ts}]) => {
+    const tr = document.createElement('tr');
+    tr.className = 'fade-in';
+    tr.innerHTML = `
+      <td>${token}</td>
+      <td>${original}</td>
+      <td>${type}</td>
+      <td>${ts}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('vault-count').textContent = Object.keys(vault).length + ' registros';
+}
+
+// ──────────────────────────────────────────
+// SIMULATE AI + REHIDRATACIÓN
+// ──────────────────────────────────────────
+function simulateAI() {
+  document.getElementById('btn-analyze').disabled = true;
+  setPipeStep(4,'active');
+  log('Simulando llamada a Ricoh AI App Builder (1.5s)...','warn');
+
+  // Generate a fake AI analysis of the sanitized doc
+  const aiBlind = `ANÁLISIS RICOH AI — SOLICITUD CRÉDITO HIPOTECARIO
+
+  TIPO DOCUMENTO   : Solicitud Crédito Hipotecario
+  ENTIDAD EMISORA  : Banco Nacional de Panamá
+  CLASIFICACIÓN    : Alta prioridad · Monto > B/. 100,000
+  
+  CAMPOS EXTRAÍDOS
+  ─────────────────
+  Titular principal : [NOMBRE_001]
+  ID Titular        : [CEDULA_001]
+  Contacto email    : [EMAIL_001]
+  Contacto tel      : [TEL_001]
+  RUC empresarial   : [RUC_001]
+  Monto solicitado  : [MONTO_001]
+  Cuota mensual     : [MONTO_002]
+  
+  Fiador            : [NOMBRE_002]
+  ID Fiador         : [CEDULA_002]
+  Email Fiador      : [EMAIL_002]
+  
+  OBSERVACIONES DE IA
+  ────────────────────
+  · Expediente completo. Revisor identificado.
+  · Monto supera umbral de aprobación automática.
+  · Requiere validación de comité crediticio.
+  · Estado: PENDIENTE APROBACIÓN`;
+
+  setTimeout(() => {
+    log('Respuesta IA recibida. Iniciando rehidratación dinámica...','ok');
+
+    // Rehidrate: replace tokens with real data
+    let rehidrated = aiBlind;
+    Object.entries(vault).forEach(([token, {original}]) => {
+      rehidrated = rehidrated.split(token).join(original);
+    });
+
+    const aiBox = document.getElementById('ai-response');
+    const aiText = document.getElementById('ai-text');
+    aiBox.classList.add('visible');
+
+    // Typewriter effect for rehidrated result
+    let html = escapeHtml(rehidrated);
+    // Color restored data
+    Object.entries(vault).forEach(([, {original}]) => {
+      html = html.split(escapeHtml(original)).join(`<span class="restored">${escapeHtml(original)}</span>`);
+    });
+    aiText.innerHTML = html;
+
+    setPipeStep(4,'done');
+    log('Rehidratación completa. Datos originales restaurados SOLO en sistema local.','ok');
+    log('✓ CICLO ZERO-TRUST COMPLETADO. Ningún dato personal cruzó la nube.','ok');
+    document.getElementById('btn-analyze').disabled = false;
+  }, 1500);
+}
+</script>
+</body>
+</html>
